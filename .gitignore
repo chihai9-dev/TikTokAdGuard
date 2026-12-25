@@ -9,4 +9,5 @@
 .externalNativeBuild
 .cxx
 /dist
+/dist-gecko/
 /app/src/main/assets/ublock/

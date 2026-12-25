@@ -96,6 +96,7 @@ fun TikTokAdGuardScreen() {
 
     val blockAds by BlocklistRepository.blockAds.collectAsState()
     val blockAnalytics by BlocklistRepository.blockAnalytics.collectAsState()
+    val blockWebAds by BlocklistRepository.blockWebAds.collectAsState()
     val customDomains by BlocklistRepository.customDomains.collectAsState()
     val upstreamDns by BlocklistRepository.upstreamDns.collectAsState()
 
@@ -293,6 +294,11 @@ fun TikTokAdGuardScreen() {
                             title = "Chặn Telemetry & Analytics TikTok",
                             checked = blockAnalytics,
                             onCheckedChange = { BlocklistRepository.setBlockAnalytics(context, it) }
+                        )
+                        ToggleRow(
+                            title = "Chặn quảng cáo Web & Chrome (kiểu Cốc Cốc)",
+                            checked = blockWebAds,
+                            onCheckedChange = { BlocklistRepository.setBlockWebAds(context, it) }
                         )
                         Text(
                             text = "Upstream DNS",

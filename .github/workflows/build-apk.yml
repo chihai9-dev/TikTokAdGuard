@@ -28,6 +28,8 @@ jobs:
           mkdir -p app/src/main/assets/ublock
           curl -fsSL -o /tmp/ublock.xpi "https://github.com/gorhill/uBlock/releases/download/1.78.2/uBlock0_1.78.2.firefox.signed.xpi"
           unzip -q -o /tmp/ublock.xpi -d app/src/main/assets/ublock
+          rm -rf app/src/main/assets/ublock/META-INF
+          python3 -c "import json; p='app/src/main/assets/ublock/manifest.json'; d=json.load(open(p)); d.get('browser_specific_settings',{}).get('gecko',{}).pop('data_collection_permissions',None); json.dump(d,open(p,'w'),indent=2)"
           ls -la app/src/main/assets/ublock/manifest.json
 
       - name: Build Debug APK

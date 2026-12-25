@@ -10,6 +10,7 @@ object BlocklistRepository {
     private const val KEY_CUSTOM_DOMAINS = "custom_domains"
     private const val KEY_BLOCK_ADS = "block_ads"
     private const val KEY_BLOCK_ANALYTICS = "block_analytics"
+    private const val KEY_BLOCK_WEB_ADS = "block_web_ads"
     private const val KEY_UPSTREAM_DNS = "upstream_dns"
 
     private val tiktokAdDomains = setOf(
@@ -41,11 +42,43 @@ object BlocklistRepository {
         "xlog.tiktokv.com"
     )
 
+    private val webAdDomains = setOf(
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "adservice.google.com",
+        "pagead2.googlesyndication.com",
+        "adnxs.com",
+        "criteo.com",
+        "criteo.net",
+        "taboola.com",
+        "outbrain.com",
+        "mgid.com",
+        "popads.net",
+        "popcash.net",
+        "exoclick.com",
+        "propellerads.com",
+        "adsterra.com",
+        "highperformanceformat.com",
+        "profitabledisplaynetwork.com",
+        "trafficjunky.net",
+        "juicyads.com",
+        "yllix.com",
+        "pubmatic.com",
+        "rubiconproject.com",
+        "openx.net",
+        "adsafeprotected.com",
+        "moatads.com"
+    )
+
     private val _blockAds = MutableStateFlow(true)
     val blockAds: StateFlow<Boolean> = _blockAds.asStateFlow()
 
     private val _blockAnalytics = MutableStateFlow(true)
     val blockAnalytics: StateFlow<Boolean> = _blockAnalytics.asStateFlow()
+
+    private val _blockWebAds = MutableStateFlow(true)
+    val blockWebAds: StateFlow<Boolean> = _blockWebAds.asStateFlow()
 
     private val _customDomains = MutableStateFlow<Set<String>>(emptySet())
     val customDomains: StateFlow<Set<String>> = _customDomains.asStateFlow()
@@ -57,6 +90,7 @@ object BlocklistRepository {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _blockAds.value = prefs.getBoolean(KEY_BLOCK_ADS, true)
         _blockAnalytics.value = prefs.getBoolean(KEY_BLOCK_ANALYTICS, true)
+        _blockWebAds.value = prefs.getBoolean(KEY_BLOCK_WEB_ADS, true)
         _customDomains.value = prefs.getStringSet(KEY_CUSTOM_DOMAINS, emptySet()) ?: emptySet()
         _upstreamDns.value = prefs.getString(KEY_UPSTREAM_DNS, "1.1.1.1") ?: "1.1.1.1"
     }
@@ -74,6 +108,14 @@ object BlocklistRepository {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_BLOCK_ANALYTICS, enabled)
+            .apply()
+    }
+
+    fun setBlockWebAds(context: Context, enabled: Boolean) {
+        _blockWebAds.value = enabled
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_BLOCK_WEB_ADS, enabled)
             .apply()
     }
 
@@ -113,6 +155,9 @@ object BlocklistRepository {
             return true
         }
         if (_blockAnalytics.value && matchesAny(normalized, tiktokAnalyticsDomains)) {
+            return true
+        }
+        if (_blockWebAds.value && matchesAny(normalized, webAdDomains)) {
             return true
         }
         if (matchesAny(normalized, _customDomains.value)) {

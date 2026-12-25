@@ -22,7 +22,7 @@ object GeckoBrowserHolder {
         val activeRuntime = runtime ?: GeckoRuntime.create(appContext).also { rt ->
             runtime = rt
             rt.webExtensionController
-                .installBuiltIn("resource://android/assets/ublock/")
+                .ensureBuiltIn("resource://android/assets/ublock/", "uBlock0@raymondhill.net")
                 .accept(
                     { _ublockStatus.value = "uBlock Origin: Đã kích hoạt" },
                     { err ->
