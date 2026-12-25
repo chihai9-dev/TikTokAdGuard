@@ -23,8 +23,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -34,7 +39,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -42,8 +50,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,11 +62,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.splitmate.tiktokadguard.browser.GeckoBrowserHolder
 import com.splitmate.tiktokadguard.data.BlocklistRepository
 import com.splitmate.tiktokadguard.vpn.TikTokDnsVpnService
 import com.splitmate.tiktokadguard.vpn.VpnState
+import org.mozilla.geckoview.GeckoView
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,6 +99,7 @@ fun TikTokAdGuardScreen() {
     val customDomains by BlocklistRepository.customDomains.collectAsState()
     val upstreamDns by BlocklistRepository.upstreamDns.collectAsState()
 
+    var selectedTab by remember { mutableIntStateOf(0) }
     var newDomainText by remember { mutableStateOf("") }
 
     fun startVpnService() {
@@ -145,10 +160,39 @@ fun TikTokAdGuardScreen() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("TikTok AdGuard", fontWeight = FontWeight.Bold) }
+                title = {
+                    Text(
+                        if (selectedTab == 0) "TikTok AdGuard" else "Trình duyệt uBlock",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Default.Shield, contentDescription = null) },
+                    label = { Text("Bảo vệ DNS") }
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Default.Public, contentDescription = null) },
+                    label = { Text("YouTube & Web") }
+                )
+            }
         }
     ) { innerPadding ->
+        if (selectedTab == 1) {
+            BrowserTab(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+            return@Scaffold
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -414,5 +458,78 @@ private fun ToggleRow(
             modifier = Modifier.weight(1f)
         )
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun BrowserTab(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val currentUrl by GeckoBrowserHolder.currentUrl.collectAsState()
+    val ublockStatus by GeckoBrowserHolder.ublockStatus.collectAsState()
+    var urlInput by remember { mutableStateOf(currentUrl) }
+
+    LaunchedEffect(currentUrl) {
+        urlInput = currentUrl
+    }
+
+    Column(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = ublockStatus,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF059669),
+                fontWeight = FontWeight.SemiBold
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = { GeckoBrowserHolder.goBack() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                }
+                OutlinedTextField(
+                    value = urlInput,
+                    onValueChange = { urlInput = it },
+                    singleLine = true,
+                    placeholder = { Text("Nhập URL hoặc tìm kiếm") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(
+                        onGo = { GeckoBrowserHolder.loadInput(urlInput) }
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { GeckoBrowserHolder.reload() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Tải lại")
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
+                    onClick = { GeckoBrowserHolder.loadInput("https://m.youtube.com") },
+                    label = { Text("YouTube") }
+                )
+                AssistChip(
+                    onClick = { GeckoBrowserHolder.loadInput("https://www.google.com") },
+                    label = { Text("Google") }
+                )
+            }
+        }
+
+        AndroidView(
+            factory = { ctx ->
+                GeckoView(ctx).apply {
+                    val session = GeckoBrowserHolder.getOrCreateSession(context)
+                    setSession(session)
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        )
     }
 }

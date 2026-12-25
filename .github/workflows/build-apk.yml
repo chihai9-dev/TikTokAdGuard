@@ -23,6 +23,13 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Bundle uBlock Origin extension into assets
+        run: |
+          mkdir -p app/src/main/assets/ublock
+          curl -fsSL -o /tmp/ublock.xpi "https://github.com/gorhill/uBlock/releases/download/1.78.2/uBlock0_1.78.2.firefox.signed.xpi"
+          unzip -q -o /tmp/ublock.xpi -d app/src/main/assets/ublock
+          ls -la app/src/main/assets/ublock/manifest.json
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
