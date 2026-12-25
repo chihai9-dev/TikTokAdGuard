@@ -1,0 +1,131 @@
+package com.splitmate.tiktokadguard.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+object BlocklistRepository {
+    private const val PREFS_NAME = "tiktok_adguard_prefs"
+    private const val KEY_CUSTOM_DOMAINS = "custom_domains"
+    private const val KEY_BLOCK_ADS = "block_ads"
+    private const val KEY_BLOCK_ANALYTICS = "block_analytics"
+    private const val KEY_UPSTREAM_DNS = "upstream_dns"
+
+    private val tiktokAdDomains = setOf(
+        "ads.tiktok.com",
+        "ads-sg.tiktok.com",
+        "ads-us.tiktok.com",
+        "ads-api.tiktok.com",
+        "business-api.tiktok.com",
+        "pangle.io",
+        "pangolin-sdk-toutiao.com",
+        "pangolin-sdk-toutiao-b.com",
+        "pangolin16.sgsnssdk.com",
+        "ad.toutiao.com",
+        "sf16-static.i18n-pglstatp.com",
+        "lf16-pkgcdn.pitaya-clientai.com"
+    )
+
+    private val tiktokAnalyticsDomains = setOf(
+        "analytics.tiktok.com",
+        "analytics-sg.tiktok.com",
+        "log.tiktokv.com",
+        "log-va.tiktokv.com",
+        "log16-normal-useast1a.tiktokv.com",
+        "mon.tiktokv.com",
+        "mon-sg.tiktokv.com",
+        "mon.isnssdk.com",
+        "abtest-sg-tiktok.byteoversea.com",
+        "gurd.snssdk.com",
+        "xlog.tiktokv.com"
+    )
+
+    private val _blockAds = MutableStateFlow(true)
+    val blockAds: StateFlow<Boolean> = _blockAds.asStateFlow()
+
+    private val _blockAnalytics = MutableStateFlow(true)
+    val blockAnalytics: StateFlow<Boolean> = _blockAnalytics.asStateFlow()
+
+    private val _customDomains = MutableStateFlow<Set<String>>(emptySet())
+    val customDomains: StateFlow<Set<String>> = _customDomains.asStateFlow()
+
+    private val _upstreamDns = MutableStateFlow("1.1.1.1")
+    val upstreamDns: StateFlow<String> = _upstreamDns.asStateFlow()
+
+    fun init(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        _blockAds.value = prefs.getBoolean(KEY_BLOCK_ADS, true)
+        _blockAnalytics.value = prefs.getBoolean(KEY_BLOCK_ANALYTICS, true)
+        _customDomains.value = prefs.getStringSet(KEY_CUSTOM_DOMAINS, emptySet()) ?: emptySet()
+        _upstreamDns.value = prefs.getString(KEY_UPSTREAM_DNS, "1.1.1.1") ?: "1.1.1.1"
+    }
+
+    fun setBlockAds(context: Context, enabled: Boolean) {
+        _blockAds.value = enabled
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_BLOCK_ADS, enabled)
+            .apply()
+    }
+
+    fun setBlockAnalytics(context: Context, enabled: Boolean) {
+        _blockAnalytics.value = enabled
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_BLOCK_ANALYTICS, enabled)
+            .apply()
+    }
+
+    fun setUpstreamDns(context: Context, dnsIp: String) {
+        _upstreamDns.value = dnsIp
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_UPSTREAM_DNS, dnsIp)
+            .apply()
+    }
+
+    fun addCustomDomain(context: Context, rawDomain: String) {
+        val clean = rawDomain.trim().lowercase().removePrefix("*.")
+        if (clean.isBlank() || !clean.contains(".")) return
+        val next = _customDomains.value + clean
+        _customDomains.value = next
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_CUSTOM_DOMAINS, next)
+            .apply()
+    }
+
+    fun removeCustomDomain(context: Context, domain: String) {
+        val next = _customDomains.value - domain
+        _customDomains.value = next
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(KEY_CUSTOM_DOMAINS, next)
+            .apply()
+    }
+
+    fun shouldBlock(domain: String): Boolean {
+        val normalized = domain.trim().lowercase().trimEnd('.')
+        if (normalized.isEmpty()) return false
+
+        if (_blockAds.value && matchesAny(normalized, tiktokAdDomains)) {
+            return true
+        }
+        if (_blockAnalytics.value && matchesAny(normalized, tiktokAnalyticsDomains)) {
+            return true
+        }
+        if (matchesAny(normalized, _customDomains.value)) {
+            return true
+        }
+        return false
+    }
+
+    private fun matchesAny(domain: String, list: Set<String>): Boolean {
+        if (domain in list) return true
+        for (rule in list) {
+            if (domain.endsWith(".$rule")) return true
+        }
+        return false
+    }
+}
