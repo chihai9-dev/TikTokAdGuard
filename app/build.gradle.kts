@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.splitmate.tiktokadguard"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.splitmate.tiktokadguard"
@@ -52,6 +52,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("org.mozilla.geckoview:geckoview:162.0.20261218144139")
+    implementation("org.mozilla.geckoview:geckoview:137.0.20250414091429")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
