@@ -11,3 +11,4 @@
 /dist
 /dist-gecko/
 /app/src/main/assets/ublock/
+/app/src/main/assets/hosts_blocklist.txt

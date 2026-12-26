@@ -32,6 +32,12 @@ jobs:
           python3 -c "import json; p='app/src/main/assets/ublock/manifest.json'; d=json.load(open(p)); d.get('browser_specific_settings',{}).get('gecko',{}).pop('data_collection_permissions',None); json.dump(d,open(p,'w'),indent=2)"
           ls -la app/src/main/assets/ublock/manifest.json
 
+      - name: Bundle DNS Web & Vietnam adblock list
+        run: |
+          curl -fsSL "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/domains/light.txt" -o /tmp/hagezi_light.txt || touch /tmp/hagezi_light.txt
+          grep -vE '^\s*(#|$)' /tmp/hagezi_light.txt | sort -u > app/src/main/assets/hosts_blocklist.txt
+          wc -l app/src/main/assets/hosts_blocklist.txt
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 

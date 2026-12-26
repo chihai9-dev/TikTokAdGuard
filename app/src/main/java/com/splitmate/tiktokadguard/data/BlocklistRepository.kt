@@ -1,9 +1,12 @@
 package com.splitmate.tiktokadguard.data
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 object BlocklistRepository {
     private const val PREFS_NAME = "tiktok_adguard_prefs"
@@ -71,6 +74,12 @@ object BlocklistRepository {
         "moatads.com"
     )
 
+    @Volatile
+    private var bundledWebDomains: Set<String> = emptySet()
+
+    @Volatile
+    private var initialized = false
+
     private val _blockAds = MutableStateFlow(true)
     val blockAds: StateFlow<Boolean> = _blockAds.asStateFlow()
 
@@ -87,12 +96,35 @@ object BlocklistRepository {
     val upstreamDns: StateFlow<String> = _upstreamDns.asStateFlow()
 
     fun init(context: Context) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _blockAds.value = prefs.getBoolean(KEY_BLOCK_ADS, true)
         _blockAnalytics.value = prefs.getBoolean(KEY_BLOCK_ANALYTICS, true)
         _blockWebAds.value = prefs.getBoolean(KEY_BLOCK_WEB_ADS, true)
         _customDomains.value = prefs.getStringSet(KEY_CUSTOM_DOMAINS, emptySet()) ?: emptySet()
         _upstreamDns.value = prefs.getString(KEY_UPSTREAM_DNS, "1.1.1.1") ?: "1.1.1.1"
+
+        if (!initialized) {
+            initialized = true
+            CoroutineScope(Dispatchers.IO).launch {
+                bundledWebDomains = loadBundledBlocklist(appContext)
+            }
+        }
+    }
+
+    private fun loadBundledBlocklist(context: Context): Set<String> {
+        return runCatching {
+            val loaded = HashSet<String>(32768)
+            context.assets.open("hosts_blocklist.txt").bufferedReader().useLines { lines ->
+                lines.forEach { raw ->
+                    val line = raw.trim().lowercase()
+                    if (line.isNotEmpty() && !line.startsWith("#") && line.contains(".")) {
+                        loaded.add(line)
+                    }
+                }
+            }
+            loaded
+        }.getOrDefault(emptySet())
     }
 
     fun setBlockAds(context: Context, enabled: Boolean) {
@@ -157,8 +189,10 @@ object BlocklistRepository {
         if (_blockAnalytics.value && matchesAny(normalized, tiktokAnalyticsDomains)) {
             return true
         }
-        if (_blockWebAds.value && matchesAny(normalized, webAdDomains)) {
-            return true
+        if (_blockWebAds.value) {
+            if (matchesAny(normalized, webAdDomains) || matchesAny(normalized, bundledWebDomains)) {
+                return true
+            }
         }
         if (matchesAny(normalized, _customDomains.value)) {
             return true
@@ -166,10 +200,14 @@ object BlocklistRepository {
         return false
     }
 
-    private fun matchesAny(domain: String, list: Set<String>): Boolean {
-        if (domain in list) return true
-        for (rule in list) {
-            if (domain.endsWith(".$rule")) return true
+    private fun matchesAny(domain: String, set: Set<String>): Boolean {
+        if (set.isEmpty()) return false
+        if (domain in set) return true
+        var idx = domain.indexOf('.')
+        while (idx != -1 && idx + 1 < domain.length) {
+            val parent = domain.substring(idx + 1)
+            if (parent in set) return true
+            idx = domain.indexOf('.', idx + 1)
         }
         return false
     }
